@@ -1,0 +1,54 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.turgay.qrkilit'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.turgay.qrkilit'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        release {
+            // GitHub derlemesi bu dosyayı otomatik oluşturur
+            def ks = rootProject.file('imza.jks')
+            if (ks.exists()) {
+                storeFile ks
+                storePassword 'qrkilit123'
+                keyAlias 'qrkilit'
+                keyPassword 'qrkilit123'
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (rootProject.file('imza.jks').exists()) {
+                signingConfig signingConfigs.release
+            } else {
+                signingConfig signingConfigs.debug
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
+
+dependencies {
+    implementation 'com.google.zxing:core:3.5.3'
+}

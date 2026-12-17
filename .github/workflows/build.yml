@@ -1,0 +1,61 @@
+name: QR Kilit derle
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: qr-kilit
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Projeyi ac
+        run: |
+          if [ -f qr-kilit.zip ]; then unzip -q -o qr-kilit.zip -d proje; else mkdir proje && cp -r app *.gradle gradle.properties proje/; fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: APK derle
+        working-directory: proje
+        run: |
+          keytool -genkeypair -keystore imza.jks -storepass qrkilit123 -keypass qrkilit123 \
+            -alias qrkilit -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=QR Kilit"
+          gradle assembleRelease --no-daemon --stacktrace
+      - name: APK'yi Releases'e koy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp proje/app/build/outputs/apk/release/app-release.apk QR-Kilit.apk
+          gh release create "v${{ github.run_number }}" QR-Kilit.apk \
+            --title "QR Kilit v${{ github.run_number }}" \
+            --notes "Android telefona QR-Kilit.apk dosyasini indirip kur."
+
+  iphone-anahtar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Projeyi ac
+        run: |
+          if [ -f qr-kilit.zip ]; then unzip -q -o qr-kilit.zip -d proje; else mkdir proje && cp -r iphone-anahtar proje/; fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: proje/iphone-anahtar
+      - id: deploy
+        uses: actions/deploy-pages@v4

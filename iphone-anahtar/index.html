@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="QR Anahtar">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1512">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>QR Anahtar</title>
+<style>
+  :root { --bg:#0f1512; --card:#1a2420; --fg:#eef4f0; --muted:#9fb1a8; --accent:#3ddc84; --warn:#ffcc66; --bad:#ff7a7a; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; background:var(--bg); color:var(--fg);
+    font:17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width:520px; margin:0 auto;
+    padding:calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 28px); }
+  h1 { font-size:28px; margin:0 0 4px; letter-spacing:-0.02em; }
+  h2 { font-size:18px; margin:26px 0 10px; color:var(--muted); font-weight:600; }
+  p { margin:8px 0; }
+  .sub { color:var(--muted); margin:0 0 18px; }
+  .card { background:var(--card); border-radius:16px; padding:16px; margin:12px 0; }
+  .warn { background:#3a2f12; color:var(--warn); }
+  .bad { color:var(--bad); }
+  button { font:inherit; border:0; border-radius:14px; padding:16px; width:100%; cursor:pointer; }
+  .primary { background:var(--accent); color:#04210f; font-weight:700; font-size:20px; }
+  .ghost { background:#24302b; color:var(--fg); margin-top:10px; }
+  .small { width:auto; padding:8px 14px; font-size:15px; border-radius:10px; background:#2b3833; color:var(--fg); }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .row + .row { border-top:1px solid #26332d; margin-top:12px; padding-top:12px; }
+  .name { font-weight:600; }
+  .muted { color:var(--muted); font-size:14px; }
+  .hidden { display:none !important; }
+  #videoWrap { position:relative; border-radius:18px; overflow:hidden; background:#000; aspect-ratio:3/4; }
+  video { width:100%; height:100%; object-fit:cover; display:block; }
+  #frame { position:absolute; inset:16%; border:3px solid rgba(61,220,132,.9); border-radius:18px;
+    box-shadow:0 0 0 999px rgba(0,0,0,.35); }
+  .code { font-size:64px; font-weight:800; letter-spacing:.08em; text-align:center; margin:12px 0 4px;
+    font-variant-numeric:tabular-nums; }
+  input, select { font:inherit; width:100%; padding:14px; border-radius:12px; border:1px solid #33433c;
+    background:#0b100d; color:var(--fg); margin:6px 0 10px; }
+  input { text-transform:uppercase; letter-spacing:.08em; }
+  .center { text-align:center; }
+</style>
+</head>
+<body>
+<main>
+
+  <!-- ANA EKRAN -->
+  <section id="home">
+    <h1>QR Anahtar</h1>
+    <p class="sub">Android'deki QR Kilit'in anahtarı. Sadece bu iPhone'da çalışır.</p>
+
+    <div id="installNote" class="card warn hidden">
+      <b>Önce Ana Ekrana ekle.</b>
+      <p>Safari'de alttaki <b>Paylaş</b> düğmesine (kare ve yukarı ok) bas → <b>"Ana Ekrana Ekle"</b>.
+      Sonra bu sayfayı kapat ve hep Ana Ekrandaki <b>QR Anahtar</b> simgesinden aç.</p>
+      <p class="muted">Safari ile Ana Ekran uygulaması ayrı hafıza kullanır. Eşleştirmeyi mutlaka Ana Ekrandaki uygulamada yap.</p>
+    </div>
+
+    <div id="insecureNote" class="card warn hidden">
+      Bu sayfa güvenli (https) adresten açılmadı. Kamera ve şifreleme çalışmaz.
+    </div>
+
+    <button class="primary" id="scanBtn">Tara</button>
+
+    <h2>Eşleşmiş Android cihazlar</h2>
+    <div class="card" id="devices"></div>
+
+    <h2>Nasıl kullanılır?</h2>
+    <div class="card muted">
+      <p><b>İlk kurulum:</b> Android'deki QR Kilit eşleştirme QR'ı gösterir. "Tara"ya bas, okut, "Eşleştir"e bas.</p>
+      <p><b>Kilit açma:</b> Kilitli uygulamada çıkan QR'ı "Tara" ile okut. Çıkan 6 haneli kodu Android'e yaz.</p>
+      <p>Anahtar sadece bu iPhone'da saklanır, internete gönderilmez. Bu uygulamayı silersen anahtar da silinir; o zaman Android'de kurtarma kodunu kullan.</p>
+    </div>
+  </section>
+
+  <!-- TARAYICI -->
+  <section id="scan" class="hidden">
+    <h1>Tara</h1>
+    <p class="sub">Android ekranındaki QR'ı çerçeveye getir.</p>
+    <div id="videoWrap"><video id="video" playsinline muted autoplay></video><div id="frame"></div></div>
+    <p id="scanMsg" class="muted center"></p>
+    <button class="ghost" id="cancelScan">Vazgeç</button>
+    <button class="ghost" id="manualBtn">Kamera çalışmıyor: kodu elle yaz</button>
+  </section>
+
+  <!-- ELLE GİRİŞ -->
+  <section id="manual" class="hidden">
+    <h1>Elle giriş</h1>
+    <p class="sub">Android'deki QR'ın altında yazan 16 karakterlik kodu yaz (örnek: 4F2A-9C1B-77D0-AE35).</p>
+    <label class="muted" id="manualDevLabel">Cihaz</label>
+    <select id="manualDev"></select>
+    <input id="manualNonce" inputmode="latin" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX">
+    <p id="manualErr" class="bad"></p>
+    <button class="primary" id="manualGo">Kodu üret</button>
+    <button class="ghost" id="manualBack">Geri</button>
+  </section>
+
+  <!-- EŞLEŞTİRME ONAYI -->
+  <section id="pair" class="hidden">
+    <h1>Eşleştir</h1>
+    <div class="card">
+      <p>Bu Android cihaz, bu iPhone ile eşleştirilsin mi?</p>
+      <p class="name" id="pairName"></p>
+      <p class="muted" id="pairReplace"></p>
+    </div>
+    <button class="primary" id="pairYes">Eşleştir</button>
+    <button class="ghost" id="pairNo">Vazgeç</button>
+  </section>
+
+  <!-- SONUÇ -->
+  <section id="result" class="hidden">
+    <h1 id="resTitle">Kilit açma kodu</h1>
+    <div class="card center">
+      <div class="muted" id="resDevice"></div>
+      <div class="code" id="resCode"></div>
+      <div class="muted" id="resHint">Bu kodu Android'deki kutuya yaz.</div>
+    </div>
+    <button class="primary" id="resOk">Tamam</button>
+  </section>
+
+  <!-- MESAJ -->
+  <section id="msg" class="hidden">
+    <h1 id="msgTitle"></h1>
+    <div class="card"><p id="msgText"></p></div>
+    <button class="primary" id="msgOk">Tamam</button>
+  </section>
+
+</main>
+
+<canvas id="canvas" class="hidden"></canvas>
+<script src="jsQR.js"></script>
+<script>
+(function () {
+  "use strict";
+  var STORE_KEY = "qrk_devices_v1";
+  var $ = function (id) { return document.getElementById(id); };
+  var screens = ["home", "scan", "manual", "pair", "result", "msg"];
+  var stream = null, scanning = false, pendingPair = null, resultTimer = null;
+
+  // ---------- Depolama ----------
+  function loadDevices() {
+    try { return JSON.parse(localStorage.getItem(STORE_KEY) || "{}") || {}; } catch (e) { return {}; }
+  }
+  function saveDevices(d) { localStorage.setItem(STORE_KEY, JSON.stringify(d)); }
+
+  // ---------- Kripto ----------
+  function b64urlToBytes(s) {
+    s = s.replace(/-/g, "+").replace(/_/g, "/");
+    while (s.length % 4) s += "=";
+    var bin = atob(s), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  // Android'deki Crypto.unlockCode ile birebir aynı
+  async function unlockCode(secretB64, deviceId, nonce) {
+    var key = await crypto.subtle.importKey("raw", b64urlToBytes(secretB64),
+      { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    var msg = new TextEncoder().encode("QRK1|" + deviceId + "|" + nonce);
+    var h = new Uint8Array(await crypto.subtle.sign("HMAC", key, msg));
+    var off = h[h.length - 1] & 0x0f;
+    var bin = ((h[off] & 0x7f) << 24) | (h[off + 1] << 16) | (h[off + 2] << 8) | h[off + 3];
+    return String(bin % 1000000).padStart(6, "0");
+  }
+  window.__qrkUnlockCode = unlockCode; // test için
+
+  // ---------- Ekranlar ----------
+  function show(id) {
+    screens.forEach(function (s) { $(s).classList.toggle("hidden", s !== id); });
+    window.scrollTo(0, 0);
+  }
+  function message(title, text) {
+    $("msgTitle").textContent = title;
+    $("msgText").textContent = text;
+    show("msg");
+  }
+
+  function renderDevices() {
+    var d = loadDevices(), box = $("devices"), ids = Object.keys(d);
+    box.textContent = "";
+    if (!ids.length) {
+      var p = document.createElement("p");
+      p.className = "muted";
+      p.textContent = "Henüz eşleşmiş cihaz yok. Android'de QR Kilit kurulumunu başlat ve \"Tara\" ile eşleştirme QR'ını okut.";
+      box.appendChild(p);
+      return;
+    }
+    ids.forEach(function (id) {
+      var row = document.createElement("div"); row.className = "row";
+      var left = document.createElement("div");
+      var n = document.createElement("div"); n.className = "name"; n.textContent = d[id].name || "Android";
+      var m = document.createElement("div"); m.className = "muted";
+      m.textContent = "Eşleşme: " + new Date(d[id].pairedAt).toLocaleDateString("tr-TR");
+      left.appendChild(n); left.appendChild(m);
+      var del = document.createElement("button"); del.className = "small"; del.textContent = "Sil";
+      del.onclick = function () {
+        if (confirm("\"" + (d[id].name || "Android") + "\" silinsin mi? Bu cihazın kilidini artık bu iPhone açamaz (kurtarma kodu gerekir).")) {
+          var all = loadDevices(); delete all[id]; saveDevices(all); renderDevices();
+        }
+      };
+      row.appendChild(left); row.appendChild(del);
+      box.appendChild(row);
+    });
+  }
+
+  // ---------- QR içeriğini işle ----------
+  var HEX16 = /^[0-9A-F]{16}$/;
+  async function handlePayload(data) {
+    var parts = data.split(":");
+    if (parts[0] !== "QRK1") return false;
+    var type = parts[1];
+    if (type === "P") {
+      var id = parts[2], secret = parts[3], name = parts.slice(4).join(":") || "Android";
+      var ok = HEX16.test(id || "");
+      try { ok = ok && b64urlToBytes(secret || "").length === 32; } catch (e) { ok = false; }
+      if (!ok) { message("Geçersiz QR", "Eşleştirme QR'ı okunamadı. Tekrar dene."); return true; }
+      pendingPair = { id: id, secret: secret, name: name.slice(0, 60) };
+      $("pairName").textContent = pendingPair.name;
+      $("pairReplace").textContent = loadDevices()[id] ? "Bu cihaz zaten eşleşmiş; anahtarı yenilenecek." : "";
+      show("pair");
+      return true;
+    }
+    if (type === "C") {
+      var did = parts[2], nonce = parts[3];
+      if (!HEX16.test(did || "") || !HEX16.test(nonce || "")) {
+        message("Geçersiz QR", "Kilit QR'ı okunamadı. Tekrar dene."); return true;
+      }
+      var dev = loadDevices()[did];
+      if (!dev) {
+        message("Eşleşmemiş cihaz",
+          "Bu Android bu iPhone ile eşleşmemiş. Önce Android'deki eşleştirme QR'ını \"Tara\" ile okutup eşleştir.");
+        return true;
+      }
+      await showCode(dev, did, nonce);
+      return true;
+    }
+    return false;
+  }
+
+  async function showCode(dev, did, nonce) {
+    var code = await unlockCode(dev.secret, did, nonce);
+    $("resDevice").textContent = dev.name || "Android";
+    $("resCode").textContent = code.slice(0, 3) + " " + code.slice(3);
+    show("result");
+    clearTimeout(resultTimer);
+    resultTimer = setTimeout(function () { renderDevices(); show("home"); }, 120000);
+  }
+
+  // ---------- Kamera ----------
+  async function startScan() {
+    if (!window.isSecureContext || !navigator.mediaDevices) {
+      message("Kamera açılamadı", "Bu sayfa güvenli adresten açılmalı (https)."); return;
+    }
+    show("scan");
+    $("scanMsg").textContent = "Kamera açılıyor…";
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+    } catch (e) {
+      $("scanMsg").textContent = "Kameraya izin verilmedi. Ayarlar → Safari → Kamera → \"İzin Ver\" yap ya da kodu elle yaz.";
+      return;
+    }
+    var v = $("video");
+    v.srcObject = stream;
+    try { await v.play(); } catch (e) {}
+    $("scanMsg").textContent = "QR aranıyor…";
+    scanning = true;
+    requestAnimationFrame(tick);
+  }
+
+  function stopScan() {
+    scanning = false;
+    if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+    $("video").srcObject = null;
+  }
+
+  var busy = false;
+  function tick() {
+    if (!scanning) return;
+    var v = $("video");
+    if (!busy && v.readyState >= 2 && v.videoWidth) {
+      var c = $("canvas"), scale = Math.min(1, 900 / Math.max(v.videoWidth, v.videoHeight));
+      c.width = Math.round(v.videoWidth * scale); c.height = Math.round(v.videoHeight * scale);
+      var ctx = c.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(v, 0, 0, c.width, c.height);
+      var img = ctx.getImageData(0, 0, c.width, c.height);
+      var r = jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" });
+      if (r && r.data) {
+        if (r.data.indexOf("QRK1:") === 0) {
+          busy = true; stopScan();
+          if (navigator.vibrate) navigator.vibrate(40);
+          handlePayload(r.data).catch(function (e) {
+            message("Hata", "Kod üretilemedi: " + e.message);
+          }).then(function () { busy = false; });
+          return;
+        }
+        $("scanMsg").textContent = "Bu bir QR Kilit kodu değil.";
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  // ---------- Elle giriş ----------
+  function openManual() {
+    stopScan();
+    var d = loadDevices(), ids = Object.keys(d), sel = $("manualDev");
+    if (!ids.length) { message("Eşleşmiş cihaz yok", "Elle giriş için önce bir cihaz eşleştirmelisin."); return; }
+    sel.textContent = "";
+    ids.forEach(function (id) {
+      var o = document.createElement("option"); o.value = id; o.textContent = d[id].name || "Android"; sel.appendChild(o);
+    });
+    var one = ids.length === 1;
+    sel.classList.toggle("hidden", one); $("manualDevLabel").classList.toggle("hidden", one);
+    $("manualNonce").value = ""; $("manualErr").textContent = "";
+    show("manual");
+  }
+
+  // ---------- Olaylar ----------
+  $("scanBtn").onclick = startScan;
+  $("cancelScan").onclick = function () { stopScan(); show("home"); };
+  $("manualBtn").onclick = openManual;
+  $("manualBack").onclick = function () { show("home"); };
+  $("manualGo").onclick = async function () {
+    var nonce = $("manualNonce").value.toUpperCase().replace(/[^0-9A-F]/g, "");
+    if (!HEX16.test(nonce)) { $("manualErr").textContent = "16 karakter olmalı (0-9 ve A-F)."; return; }
+    var id = $("manualDev").value, dev = loadDevices()[id];
+    await showCode(dev, id, nonce);
+  };
+  $("pairYes").onclick = function () {
+    if (!pendingPair) return show("home");
+    var d = loadDevices();
+    d[pendingPair.id] = { name: pendingPair.name, secret: pendingPair.secret, pairedAt: Date.now() };
+    saveDevices(d);
+    pendingPair = null;
+    renderDevices();
+    message("Eşleşti ✅", "Şimdi Android'de \"Okuttum, devam\"a bas. Çıkan deneme QR'ını yine \"Tara\" ile okut ve kodu Android'e yaz.");
+  };
+  $("pairNo").onclick = function () { pendingPair = null; show("home"); };
+  $("resOk").onclick = function () { clearTimeout(resultTimer); show("home"); };
+  $("msgOk").onclick = function () { renderDevices(); show("home"); };
+
+  // ---------- Başlangıç ----------
+  var standalone = window.navigator.standalone === true ||
+    (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+  if (!standalone) $("installNote").classList.remove("hidden");
+  if (!window.isSecureContext) $("insecureNote").classList.remove("hidden");
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden && scanning) { stopScan(); show("home"); }
+  });
+  renderDevices();
+  show("home");
+})();
+</script>
+</body>
+</html>
